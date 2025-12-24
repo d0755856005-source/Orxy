@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ORXY GAS SYSTEM</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{box-sizing:border-box;font-family:Arial}
+body{margin:0;background:#0f172a;color:#e5e7eb}
+header{background:#020617;padding:12px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}
+nav button{background:#1e293b;color:#fff;border:none;padding:8px 12px;margin-left:6px;border-radius:6px}
+section{padding:12px}
+.card{background:#020617;padding:12px;margin-bottom:12px;border-radius:8px}
+input,select,button{width:100%;padding:8px;margin:6px 0;border-radius:6px;border:none}
+button{background:#2563eb;color:#fff}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+td,th{border-bottom:1px solid #334155;padding:6px;font-size:13px;text-align:left}
+.hide{display:none}
+small{color:#94a3b8}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1 id="shopTitle">ORXY GAS</h1>
+<nav>
+<button onclick="show('home')">Home</button>
+<button onclick="show('records')">Records</button>
+<button onclick="logout()">Logout</button>
+</nav>
+</header>
+
+<!-- LOGIN -->
+<section id="login">
+<div class="card">
+<h3>Login</h3>
+<input id="username" placeholder="Username">
+<input id="shopname" placeholder="Shop name">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<small>Password = denis</small>
+</div>
+</section>
+
+<!-- HOME -->
+<section id="home" class="hide">
+
+<div class="card">
+<h3>Stock</h3>
+<p>15kg: <b id="s15"></b></p>
+<p>6kg: <b id="s6"></b></p>
+<input id="stockQty" placeholder="Add stock">
+<select id="stockType">
+<option value="15">15kg</option>
+<option value="6">6kg</option>
+</select>
+<button onclick="addStock()">Add Stock</button>
+<button onclick="resetStock()">Reset Stock</button>
+</div>
+
+<div class="card">
+<h3>Sales</h3>
+<select id="saleProduct"></select>
+<input id="saleQty" placeholder="Quantity">
+<button onclick="addSale()">Add Sale</button>
+</div>
+
+<div class="card">
+<h3>Expenses</h3>
+<input id="expName" placeholder="Expense name">
+<input id="expAmt" placeholder="Amount">
+<button onclick="addExpense()">Add Expense</button>
+
+<table>
+<thead><tr><th>Name</th><th>Amount</th></tr></thead>
+<tbody id="expList"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h3>Profit</h3>
+<p><b id="profit"></b> TZS</p>
+</div>
+
+<div class="card">
+<h3>Update Prices</h3>
+<select id="priceProduct"></select>
+<input id="priceAmt" placeholder="New price">
+<button onclick="updatePrice()">Update Price</button>
+</div>
+
+<div class="card">
+<h3>Send Records WhatsApp</h3>
+<input id="wa" placeholder="WhatsApp number eg +2557...">
+<button onclick="sendWA()">Send</button>
+</div>
+
+</section>
+
+<!-- RECORDS -->
+<section id="records" class="hide">
+
+<div class="card">
+<h3>Sales Records</h3>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Product</th>
+<th>Qty</th>
+<th>Total</th>
+</tr>
+</thead>
+<tbody id="salesList"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h3>Expenses Records</h3>
+<table>
+<thead><tr><th>Name</th><th>Amount</th></tr></thead>
+<tbody id="expList2"></tbody>
+</table>
+</div>
+
+<div class="card">
+<button onclick="clearRecords()">Clear Records</button>
+</div>
+
+</section>
+
+<script>
+let data = JSON.parse(localStorage.getItem("orxy")) || {
+ user:null, shop:null,
+ stock15:0, stock6:0,
+ profit:0,
+ sales:[], expenses:[],
+ prices:{
+  "Complete 15kg":{price:80000,stock:"15"},
+  "Refill 15kg":{price:53000,stock:"15"},
+  "Complete 6kg":{price:42000,stock:"6"},
+  "Refill 6kg":{price:22500,stock:"6"},
+  "New 6kg container":{price:37000,stock:"6"},
+  "Banner":{price:5000,stock:null},
+  "Figure":{price:5000,stock:null}
+ }
+};
+
+function save(){localStorage.setItem("orxy",JSON.stringify(data))}
+
+function show(id){
+ document.querySelectorAll("section").forEach(s=>s.classList.add("hide"));
+ document.getElementById(id).classList.remove("hide");
+}
+
+function login(){
+ if(password.value!=="denis") return alert("Wrong password");
+ data.user=username.value;
+ data.shop=shopname.value;
+ save(); init();
+}
+
+function logout(){localStorage.removeItem("orxy");location.reload()}
+
+function init(){
+ if(!data.user) return;
+ show("home");
+ shopTitle.innerText=data.shop;
+ renderProducts();
+ render();
+}
+
+function renderProducts(){
+ saleProduct.innerHTML="";
+ priceProduct.innerHTML="";
+ Object.keys(data.prices).forEach(p=>{
+  saleProduct.innerHTML+=`<option>${p}</option>`;
+  priceProduct.innerHTML+=`<option>${p}</option>`;
+ });
+}
+
+function addStock(){
+ let q=parseInt(stockQty.value);
+ if(!q)return;
+ if(stockType.value==="15") data.stock15+=q;
+ else data.stock6+=q;
+ stockQty.value="";
+ save(); render();
+}
+
+function resetStock(){
+ data.stock15=0;
+ data.stock6=0;
+ save(); render();
+}
+
+function addSale(){
+ let p=saleProduct.value;
+ let q=parseInt(saleQty.value);
+ if(!q)return;
+
+ let pr=data.prices[p];
+ if(pr.stock==="15" && data.stock15<q) return alert("No stock");
+ if(pr.stock==="6" && data.stock6<q) return alert("No stock");
+
+ if(pr.stock==="15") data.stock15-=q;
+ if(pr.stock==="6") data.stock6-=q;
+
+ let total=pr.price*q;
+ let date=new Date().toLocaleDateString();
+
+ data.sales.push({date,p,q,total});
+ data.profit+=total;
+
+ saleQty.value="";
+ save(); render();
+}
+
+function addExpense(){
+ if(!expName.value||!expAmt.value)return;
+ data.expenses.push({n:expName.value,a:+expAmt.value});
+ data.profit-=+expAmt.value;
+ expName.value="";
+ expAmt.value="";
+ save(); render();
+}
+
+function updatePrice(){
+ let p=priceProduct.value;
+ data.prices[p].price=+priceAmt.value;
+ priceAmt.value="";
+ save();
+}
+
+function clearRecords(){
+ data.sales=[];
+ data.expenses=[];
+ data.profit=0;
+ save(); render();
+}
+
+function sendWA(){
+ let n=wa.value;
+ let msg=`ORXY GAS REPORT
+Shop: ${data.shop}
+
+STOCK
+15kg: ${data.stock15}
+6kg: ${data.stock6}
+
+PROFIT: ${data.profit}`;
+ window.open(`https://wa.me/${n}?text=`+encodeURIComponent(msg));
+}
+
+function render(){
+ s15.innerText=data.stock15;
+ s6.innerText=data.stock6;
+ profit.innerText=data.profit;
+
+ salesList.innerHTML="";
+ data.sales.forEach(s=>{
+  salesList.innerHTML+=
+  `<tr>
+   <td>${s.date}</td>
+   <td>${s.p}</td>
+   <td>${s.q}</td>
+   <td>${s.total}</td>
+  </tr>`;
+ });
+
+ expList.innerHTML="";
+ expList2.innerHTML="";
+ data.expenses.forEach(e=>{
+  expList.innerHTML+=`<tr><td>${e.n}</td><td>${e.a}</td></tr>`;
+  expList2.innerHTML+=`<tr><td>${e.n}</td><td>${e.a}</td></tr>`;
+ });
+}
+
+init();
+</script>
+</body>
+</html>
